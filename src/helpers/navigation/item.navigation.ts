@@ -127,6 +127,33 @@ export async function voltarParaConsultaItem(page: Page): Promise<void> {
   await expect(conteudo.locator('#searchTerm:visible')).toBeVisible({ timeout: 15000 });
 }
 
+/** Fecha o aviso aberto sem confirmar nada (botão "Ok" ou "Não"), se houver um. */
+export async function fecharAvisoItem(page: Page): Promise<void> {
+  const aviso = page.locator('.swal2-popup:visible').filter({ hasNotText: 'Aguarde' }).first();
+  const fechar = aviso.getByRole('button', { name: /^(Ok|Não)$/ });
+  if (!await fechar.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) return;
+  await fechar.click();
+  await expect(page.locator('.swal2-container')).toBeHidden({ timeout: 10000 });
+}
+
+/** Avança a grade de Itens para a página seguinte; devolve `false` quando não há outra. */
+export async function avancarPaginaItem(page: Page): Promise<boolean> {
+  const proxima = main(page).getByRole('link', { name: 'Próxima', exact: true });
+  if (!await proxima.isVisible()) return false;
+
+  const desabilitada = await proxima.evaluate((link) => link.getAttribute('aria-disabled') === 'true'
+    || link.classList.contains('disabled')
+    || link.closest('li')?.classList.contains('disabled') === true);
+  if (desabilitada) return false;
+
+  const primeiraLinha = main(page).locator('#grid table tbody tr').first();
+  const antes = await primeiraLinha.innerText();
+  await proxima.click();
+  await aguardarCarregamentoItem(page);
+  await expect(primeiraLinha).not.toHaveText(antes, { useInnerText: true, timeout: 15000 });
+  return true;
+}
+
 /** Pesquisa pelo termo informado em Consulta de Itens aguardando a atualização da grade. */
 export async function pesquisarItem(page: Page, termo: string): Promise<void> {
   await navegarParaConsultaItem(page);

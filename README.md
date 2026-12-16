@@ -45,7 +45,7 @@ npm run test:regression
 npm run test:unit
 
 # Um spec específico
-npx playwright test "tests/Cadastro/Tipo de Ocorrência Escolar/criar_tipo_ocorrencia_escolar_action.spec.ts" --project=regression
+npx playwright test "tests/Cadastro/Tipo de Ocorrência Escolar/2_criar_tipo_ocorrencia_escolar_action.spec.ts" --project=regression
 ```
 
 A execução usa `workers: 1` para evitar conflito de sessão no SGE.

@@ -59,7 +59,7 @@ async function combinacoesRegistradas(page: Page, tipoPauta: string): Promise<Co
 }
 
 /** Recusas do SGE ao abrir o formulário que só significam "esta combinação não serve, tente outra". */
-const RECUSA_DA_COMBINACAO = /Já existe um acompanhamento|data retroativa|dentro do período/i;
+const RECUSA_DA_COMBINACAO = /Já existe um acompanhamento|data retroativa|dentro do período|data futura/i;
 
 function normalizar(texto: string): string {
   return texto.replace(/\s+/g, ' ').trim();

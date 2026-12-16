@@ -169,6 +169,36 @@ export async function excluirAlunosEmLote(
 }
 
 /**
+ * Pesquisa na Consulta de Alunos e só retorna com a grade da resposta desse termo já desenhada: contar antes
+ * disso lê as linhas anteriores (ou nenhuma) e pode dar um aluno como excluído sem ele ter sido.
+ */
+async function pesquisarAlunos(page: Page, termo: string): Promise<void> {
+  const campo = page.locator('#searchTerm');
+  const pesquisar = async (): Promise<void> => {
+    await campo.fill(termo);
+    await page.locator('#grid table tbody tr').evaluateAll((linhas) => {
+      linhas.forEach((linha) => linha.setAttribute('data-linha-anterior', 'true'));
+    });
+    await Promise.all([
+      page.waitForResponse((resposta) => {
+        const url = new URL(resposta.url());
+        return url.pathname.toLowerCase().startsWith('/alunoindex') && url.searchParams.get('searchTerm') === termo;
+      }, { timeout: 30000 }),
+      page.locator('#btnSubmitSearch, button:has(i.fa-search)').first().click(),
+    ]);
+    await expect(page.locator('#grid table tbody tr[data-linha-anterior]')).toHaveCount(0, { timeout: 15000 });
+    // Grade desenhada: há linhas de aluno ou o aviso de vazio (que o SGE põe fora do tbody).
+    await expect(page.locator('#grid .colunaAlunoNome').or(page.locator('#grid').getByText('<Nenhum resultado>')).first())
+      .toBeVisible({ timeout: 15000 });
+    await waitForSgeLoaders(page);
+  };
+
+  await pesquisar();
+  // A consulta pode recarregar a grade logo após a abertura e limpar o termo digitado; refaz a pesquisa uma vez.
+  if ((await campo.inputValue()) !== termo) await pesquisar();
+}
+
+/**
  * Action de negócio reutilizável: Exclusão de Aluno no SGE Ponto iD via interface gráfica (UI-only).
  *
  * Executa o fluxo operacional estrito de exclusão:
@@ -194,7 +224,9 @@ export async function excluirAluno(
   // --------------------------------------------------------------------------
   // 1. Validação Prévia dos Parâmetros de Entrada
   // --------------------------------------------------------------------------
-  const nomeAluno = target.nome?.trim();
+  // O SGE remove colchetes e hífens ao persistir o nome ("Nome [QA-AUTO]" vira "NOME QAAUTO"); higieniza o
+  // esperado para a busca e as conferências de segurança casarem com o que a tela exibe.
+  const nomeAluno = target.nome?.replace(/[[\]]/g, '').replace(/-/g, '').replace(/\s+/g, ' ').trim();
   const cpfAluno = target.cpf?.trim();
   const matriculaAluno = target.matricula?.trim();
 
@@ -227,23 +259,18 @@ export async function excluirAluno(
     if (await selectCampoFiltro.isVisible({ timeout: 2000 }).catch(() => false)) {
       await selectCampoFiltro.selectOption('0'); // 0: Nome
     }
-    await inputSearchTerm.fill(nomeAluno);
   } else if (matriculaAluno) {
     if (await selectCampoFiltro.isVisible({ timeout: 2000 }).catch(() => false)) {
       await selectCampoFiltro.selectOption('4'); // 4: Número da matrícula
     }
-    await inputSearchTerm.fill(matriculaAluno);
   } else if (cpfAluno) {
     if (await selectCampoFiltro.isVisible({ timeout: 2000 }).catch(() => false)) {
       await selectCampoFiltro.selectOption('2'); // 2: CPF
     }
-    await inputSearchTerm.fill(cpfAluno);
   }
 
   // 3.3 Disparar a pesquisa
-  const btnSearch = page.locator('#btnSubmitSearch, button:has(i.fa-search)').first();
-  await btnSearch.click();
-  await waitForSgeLoaders(page);
+  await pesquisarAlunos(page, nomeAluno || matriculaAluno || cpfAluno || '');
 
   // --------------------------------------------------------------------------
   // 4. Localização e Validação Estrita de Identidade na Grid
@@ -446,10 +473,7 @@ export async function excluirAluno(
   // 10.3 Validação de Ausência: Pesquisar novamente e confirmar remoção da listagem
   if (nomeAluno || matriculaAluno || cpfAluno) {
     const termoBusca = nomeAluno || matriculaAluno || cpfAluno || '';
-    const inputBuscaPos = page.locator('#searchTerm');
-    await inputBuscaPos.fill(termoBusca);
-    await page.locator('#btnSubmitSearch, button:has(i.fa-search)').first().click();
-    await waitForSgeLoaders(page);
+    await pesquisarAlunos(page, termoBusca);
 
     // Verificar se ainda resta algum registro correspondente ao aluno excluído
     const remainingMatchingRows = page

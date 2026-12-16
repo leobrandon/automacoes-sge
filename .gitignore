@@ -3,7 +3,7 @@
 !.env.example
 node_modules/
 test-results/
-playwright-report/
+playwright-report*/
 .playwright-mcp/
 .superpowers/
 debug.log

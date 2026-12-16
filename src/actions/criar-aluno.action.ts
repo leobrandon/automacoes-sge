@@ -168,7 +168,7 @@ function obterDataHojeFormatada(): string {
 
 /**
  * Action de negócio reutilizável: Criação de Aluno no SGE Ponto iD via interface gráfica (UI-only).
- * 
+ *
  * Preenche exclusivamente o conjunto de campos obrigatórios da tela e da parametrização da rede,
  * respeitando a ordem funcional de dependências e bloqueios em cascata do sistema.
  *
@@ -440,8 +440,16 @@ export async function criarAluno(page: Page, data: AlunoData): Promise<AlunoCria
   // 6.2 CPF do Responsável (preenchido com valor válido para integridade)
   const respCpfFinal = data.responsavelCpf || gerarCpfValido();
   const inputRespCpf = page.locator('#ResponsavelPessoaCPF');
+  // O Tab dispara a consulta do CPF, que cobre a tela com um diálogo (jconfirm). Espera a resposta e só então o
+  // fechamento: esperar direto o diálogo sumir passaria antes de ele abrir.
+  const consultaCpf = page.waitForResponse(
+    (resposta) => new URL(resposta.url()).pathname.toLowerCase() === '/aluno/getresponsavelcpf',
+    { timeout: 30000 },
+  );
   await inputRespCpf.fill(respCpfFinal);
   await inputRespCpf.press('Tab');
+  await consultaCpf;
+  await page.locator('.jconfirm').first().waitFor({ state: 'hidden', timeout: 30000 });
 
   // 6.3 Celular do Responsável (*) - Obrigatório por validação de contato
   const respCelularFinal = data.responsavelCelular || '(62) 98765-4321';
@@ -582,12 +590,24 @@ export async function criarAluno(page: Page, data: AlunoData): Promise<AlunoCria
       throw new Error(`[criarAluno] Falha no cadastro (alerta exibido na UI): ${msg?.trim()}`);
     }
 
-    throw new Error(
-      `[criarAluno] O botão de salvar foi acionado, mas o modal de confirmação do estudante "${data.nome}" não respondeu dentro do tempo limite.`
-    );
+    // O SGE pode salvar e ir direto para "Editar Aluno" (com a matrícula gerada) sem exibir, ou fechando logo,
+    // o modal de sucesso. Tela de edição com matrícula preenchida = aluno salvo; segue o fluxo normalmente.
+    const telaEdicao = await page.locator('#main').getByText(/Editar Aluno/).first()
+      .waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+    const matriculaGerada = await page.locator('#MatriculaEscola').inputValue().catch(() => '');
+    if (!(telaEdicao && matriculaGerada)) {
+      throw new Error(
+        `[criarAluno] O botão de salvar foi acionado, mas o modal de confirmação do estudante "${data.nome}" não respondeu dentro do tempo limite.`
+      );
+    }
   }
 
-  // 7.3 Aguardar estabilização do DOM e ausência de loaders pós-fechamento do modal
+  // 7.3 Depois do "Ok" o SGE ainda carrega a tela de edição. Sem esperá-la, o Id e a matrícula são lidos do
+  // formulário antigo, e a navegação seguinte é sobrescrita quando a edição termina de carregar.
+  await expect.poll(
+    () => page.locator('input#Id, input[name="Id"], #AlunoId').first().inputValue().catch(() => ''),
+    { message: '[criarAluno] A tela de edição do aluno salvo não carregou.', timeout: 30000 },
+  ).toMatch(/^[1-9]\d*$/);
   await waitForSgeLoaders(page, 15000);
 
   // 7.4 Obtenção de identificador observável na interface (se disponível no DOM)

@@ -19,7 +19,10 @@ export async function navegarParaConsultaAlunos(page: Page): Promise<void> {
   if (await btnVoltar.isVisible().catch(() => false)) {
     await btnVoltar.click();
     await waitForSgeLoaders(page);
-    const isConsultaNow = await page.locator('#searchTerm, #grid, h4:has-text("Consulta de Alunos"), :text("Consulta de Estudantes")').first().isVisible({ timeout: 5000 }).catch(() => false);
+    // Precisa esperar de fato: se seguir para o menu com o "Voltar" ainda carregando, a consulta é aberta duas
+    // vezes e a segunda carga apaga o que já tiver sido digitado.
+    const isConsultaNow = await page.locator('#searchTerm, #grid, h4:has-text("Consulta de Alunos"), :text("Consulta de Estudantes")').first()
+      .waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
     if (isConsultaNow) {
       return;
     }
