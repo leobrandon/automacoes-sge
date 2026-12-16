@@ -44,7 +44,6 @@ export async function navegarParaConsultaAlunos(page: Page): Promise<void> {
     await menuPai.waitFor({ state: 'visible', timeout: 10000 });
     await menuPai.click();
     await submenuCadastro.waitFor({ state: 'visible', timeout: 10000 });
-    await page.waitForTimeout(300); // Aguardar estabilização da animação do submenu
   }
 
   // Clicar no submenu Cadastro (/alunoindex)

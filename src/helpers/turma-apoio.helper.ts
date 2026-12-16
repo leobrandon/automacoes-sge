@@ -34,6 +34,8 @@ export async function selecionarOpcaoApoio(
   const dropdown = page.locator('#select2-drop:visible').first();
   await expect(dropdown).toBeVisible();
   const opcoes = dropdown.locator('ul.select2-results li.select2-result-selectable');
+  await expect(opcoes.or(dropdown.locator('li.select2-no-results')).first()).toBeVisible({ timeout: 15000 });
+  await expect(dropdown.locator('li.select2-searching')).toHaveCount(0, { timeout: 15000 });
   const textos = (await opcoes.allInnerTexts()).map((texto) => texto.trim()).filter(Boolean);
   await page.keyboard.press('Escape');
 

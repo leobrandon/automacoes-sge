@@ -58,12 +58,23 @@ export async function pesquisarEscalaProficiencia(page: Page, termo: string): Pr
   const buscar = conteudo.locator('#btnSubmitSearch:visible');
   await pesquisa.fill(termo);
   await expect(buscar).toBeVisible();
-  await buscar.click();
+  await conteudo.locator('table tbody tr').evaluateAll((linhas) => {
+    linhas.forEach((linha) => linha.setAttribute('data-linha-anterior', 'true'));
+  });
+  await Promise.all([
+    page.waitForResponse((resposta) => {
+      const url = new URL(resposta.url());
+      return url.pathname.toLowerCase().endsWith('/indexgrid') && url.searchParams.get('searchTerm') === termo;
+    }, { timeout: 30000 }),
+    buscar.click(),
+  ]);
+  await expect(conteudo.locator('table tbody tr[data-linha-anterior]')).toHaveCount(0, { timeout: 15000 });
   await waitForSgeLoaders(page);
 
   const linhas = conteudo.locator('table tbody tr:visible').filter({ hasNotText: '<Nenhum resultado>' });
-  const vazio = getByRoleSge(conteudo, 'cell', { name: '<Nenhum resultado>', exact: true });
-  await expect(linhas.first().or(vazio)).toBeVisible({ timeout: 20000 });
+  // O aviso de grade vazia fica no rodapé da tabela.
+  const vazio = conteudo.locator('#grid .empty-grid');
+  await expect(linhas.first().or(vazio).first()).toBeVisible({ timeout: 20000 });
 }
 
 export async function abrirEdicaoEscalaProficiencia(page: Page, codigo: string): Promise<void> {

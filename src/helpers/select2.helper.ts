@@ -97,48 +97,17 @@ export class Select2Helper {
     const triggerExists = (await trigger.count()) > 0;
     const clickTarget = triggerExists ? trigger : container;
 
-    // Fechar qualquer diálogo jQuery UI (ex.: #dialog_verificaaluno) se estiver interceptando a tela
-    const dialogVisible = page.locator('.ui-dialog:visible');
-    if ((await dialogVisible.count()) > 0) {
-      const btnFechar = dialogVisible
-        .locator(
-          '.ui-dialog-titlebar-close, button:has-text("Fechar"), button:has-text("Novo"), button:has-text("Prosseguir"), a.ui-dialog-titlebar-close'
-        )
-        .first();
-      if (await btnFechar.isVisible().catch(() => false)) {
-        await btnFechar.click().catch(() => {});
-      } else {
-        await page.keyboard.press('Escape').catch(() => {});
-      }
-      await dialogVisible.first().waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+    // Um diálogo jQuery UI por cima da tela é um aviso do SGE: quem sabe o que responder é a action.
+    // (Um formulário aberto em diálogo, que contém o próprio Select2, não é impedimento.)
+    const dialogo = page.locator('.ui-dialog:visible').filter({ hasNot: page.locator(resolvedSelector) }).first();
+    if (await dialogo.isVisible()) {
+      const aviso = (await dialogo.innerText()).replace(/\s+/g, ' ').trim().slice(0, 300);
+      throw new Error(`[Select2Helper] Diálogo aberto impede o Select2 "${containerSelector}": ${aviso}`);
     }
 
     // Se o dropdown já não estiver aberto para este container, clicar no trigger
     const isAlreadyOpen = await container.evaluate((el) => el.classList.contains('select2-dropdown-open'));
-    if (!isAlreadyOpen) {
-      try {
-        await clickTarget.click({ timeout: 5000 });
-      } catch (err) {
-        // Se um diálogo abriu durante a tentativa de clique, fechar e tentar novamente
-        const dialogAberto = page.locator('.ui-dialog:visible');
-        if ((await dialogAberto.count()) > 0) {
-          const btnFechar = dialogAberto
-            .locator(
-              '.ui-dialog-titlebar-close, button:has-text("Fechar"), button:has-text("Novo"), button:has-text("Prosseguir"), a.ui-dialog-titlebar-close'
-            )
-            .first();
-          if (await btnFechar.isVisible().catch(() => false)) {
-            await btnFechar.click().catch(() => {});
-          } else {
-            await page.keyboard.press('Escape').catch(() => {});
-          }
-          await dialogAberto.first().waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
-          await clickTarget.click({ timeout: 5000 });
-        } else {
-          throw err;
-        }
-      }
-    }
+    if (!isAlreadyOpen) await clickTarget.click({ timeout: 5000 });
 
     // 3. Aguardar o dropdown ativo abrir no DOM (#select2-drop:visible)
     const dropdown = page.locator('#select2-drop:visible, .select2-drop-active:visible, .select2-drop:visible').first();
@@ -168,31 +137,31 @@ export class Select2Helper {
 
     if (hasSearchInput && textToSearch) {
       await searchInput.fill(textToSearch);
-      // Aguardar que o indicador de busca desapareça, se presente
-      const searchingIndicator = dropdown.locator('.select2-searching');
-      if (await searchingIndicator.isVisible().catch(() => false)) {
-        await searchingIndicator.waitFor({ state: 'hidden', timeout: 4000 }).catch(() => {});
-      }
     }
 
-    // 5. Localizar a opção correta nos resultados da lista
-    const selectableItems = dropdown.locator(options.requireUniqueMatch
-      ? 'ul.select2-results li.select2-result-selectable'
-      : 'ul.select2-results li.select2-result-selectable, ul.select2-results li:not(.select2-disabled):not(.select2-searching):not(.select2-no-results)');
+    // 5. Localizar a opção correta nos resultados da lista, só depois de a busca terminar
+    await expect(dropdown.locator('li.select2-searching, input.select2-active')).toHaveCount(0, { timeout });
 
-    const matcher = typeof optionText === 'string' && exactMatch
+    const selectableItems = dropdown.locator('ul.select2-results li.select2-result-selectable');
+    const exato = typeof optionText === 'string'
       ? new RegExp(`^\\s*${escapeRegex(optionText.trim())}\\s*$`, 'i')
-      : optionText;
-    const matches = selectableItems.filter({ hasText: matcher });
-    const targetOption = options.requireUniqueMatch ? matches : matches.first();
+      : undefined;
+    const matches = selectableItems.filter({ hasText: exactMatch && exato ? exato : optionText });
+    let targetOption = options.requireUniqueMatch ? matches : matches.first();
 
     // 6. Validar existência da opção e selecionar
     try {
       if (options.requireUniqueMatch) {
         await expect(targetOption).toHaveCount(1, { timeout });
         await expect(targetOption).toBeVisible({ timeout });
-      } else if (!await targetOption.isVisible()) {
-        throw new Error('Opção indisponível.');
+      } else {
+        await targetOption.waitFor({ state: 'visible', timeout });
+        // Texto parcial: a opção idêntica tem prioridade; sem ela, só vale se houver uma única candidata.
+        if (exato && !exactMatch) {
+          const identica = selectableItems.filter({ hasText: exato });
+          if (await identica.count() > 0) targetOption = identica.first();
+          else await expect(matches).toHaveCount(1, { timeout: 1000 });
+        }
       }
     } catch (cause) {
       // Coletar opções disponíveis para mensagem de erro explicativa
