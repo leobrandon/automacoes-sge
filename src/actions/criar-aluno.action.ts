@@ -233,12 +233,17 @@ export async function criarAluno(page: Page, data: AlunoData): Promise<AlunoCria
 
   // 2.7 Nome Completo (*)
   const inputNome = page.locator('#PessoaNome');
+  const verificacaoHomonimo = page.waitForResponse(
+    (resposta) => new URL(resposta.url()).pathname.toLowerCase() === '/aluno/verificaalunojacadastrado',
+    { timeout: 30000 },
+  );
   await inputNome.fill(data.nome);
   await inputNome.press('Tab');
+  await verificacaoHomonimo;
 
   // Dispensar modal de verificação de homônimos (#dialog_verificaaluno), se exibido
   const dialogVerifica = page.locator('.ui-dialog:has(#dialog_verificaaluno):visible, #dialog_verificaaluno:visible');
-  if (await dialogVerifica.isVisible({ timeout: 1500 }).catch(() => false)) {
+  if (await dialogVerifica.first().waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) {
     const btnFecharDialog = page
       .locator(
         '.ui-dialog:has(#dialog_verificaaluno) button.ui-dialog-titlebar-close, .ui-dialog:has(#dialog_verificaaluno) button:has-text("Fechar"), .ui-dialog:has(#dialog_verificaaluno) button:has-text("Novo"), .ui-dialog:has(#dialog_verificaaluno) button:has-text("Prosseguir")'

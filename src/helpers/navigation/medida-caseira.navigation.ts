@@ -47,7 +47,7 @@ export async function navegarParaConsultaMedidaCaseira(page: Page): Promise<void
 
     if (!isPaiVisible && (await btnToggle.isVisible().catch(() => false))) {
       await btnToggle.click();
-      await page.waitForTimeout(300);
+      await menuPai.waitFor({ state: 'visible', timeout: 10000 });
     }
 
     // Expandir menu pai "Alimentação Escolar" se necessário
@@ -57,7 +57,7 @@ export async function navegarParaConsultaMedidaCaseira(page: Page): Promise<void
 
       if (!isBasicosVisible) {
         await menuPai.click();
-        await page.waitForTimeout(300);
+        await basicos.waitFor({ state: 'visible', timeout: 10000 });
       }
 
       // Expandir submenu "Cadastros Básicos" se necessário
@@ -65,7 +65,7 @@ export async function navegarParaConsultaMedidaCaseira(page: Page): Promise<void
         const isDestinoAberto = await destino.isVisible().catch(() => false);
         if (!isDestinoAberto) {
           await basicos.click();
-          await page.waitForTimeout(300);
+          await destino.waitFor({ state: 'visible', timeout: 10000 });
         }
       }
     }

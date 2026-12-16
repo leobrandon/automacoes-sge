@@ -49,7 +49,6 @@ export async function navegarParaPlanejamentoEscola(page: Page): Promise<void> {
       await expect(destino, 'O submenu Escola não exibiu o item Planejamento.')
         .toBeVisible({ timeout: 5000 })
         .catch(() => undefined);
-      await page.waitForTimeout(300);
     }
 
     await expect(telaDePlanejamento, 'A tela Escola > Planejamento não abriu.').toBeVisible({ timeout: 60000 });

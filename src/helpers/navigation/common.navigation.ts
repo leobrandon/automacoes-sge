@@ -1,4 +1,4 @@
-import type { Page, Request } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 
 /**
  * Opções de autenticação no SGE.
@@ -13,16 +13,11 @@ export interface AuthOptions {
 /**
  * Aguarda o desaparecimento de loaders, overlays e spinners do SGE.
  */
-export async function waitForSgeLoaders(page: Page, timeout: number = 10000): Promise<void> {
-  const loaders = page.locator('.overlay, #loading, [class*="loader"], [class*="spinner"], .select2-searching');
-  const count = await loaders.count();
-  if (count > 0) {
-    try {
-      await loaders.first().waitFor({ state: 'hidden', timeout });
-    } catch {
-      // Loader não bloqueante ou já finalizado
-    }
-  }
+export async function waitForSgeLoaders(page: Page, timeout: number = 30000): Promise<void> {
+  const loaders = page
+    .locator('.overlay, #loading, [class*="loader"], [class*="spinner"], .select2-searching, .swal2-popup.swal2-loading')
+    .filter({ visible: true });
+  await expect(loaders, 'O SGE continuou carregando.').toHaveCount(0, { timeout });
 }
 
 /**
