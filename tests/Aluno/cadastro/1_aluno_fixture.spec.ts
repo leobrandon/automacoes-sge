@@ -7,6 +7,8 @@ import { test, expect } from '../../../src/fixtures';
  * criação e limpeza dos dados do estudante ocorrem de forma 100% autônoma e transparente.
  */
 test.describe('Validação da Fixture de Ciclo de Vida de Aluno', () => {
+  // Cadastro e exclusão pela UI (setup e teardown da fixture) não cabem nos 60 s padrão.
+  test.describe.configure({ timeout: 180000 });
 
   test('Deve criar, validar e excluir um aluno automaticamente', async ({ aluno }) => {
     // 1. O estudante já foi criado e disponibilizado pela fixture

@@ -17,6 +17,8 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     channel: 'chrome',
     viewport: { width: 1280, height: 900 },
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   reporter: [['list'], ['html', { open: 'never' }]],
   projects: [{ name: 'regression', testMatch: ['**/*action.spec.ts', '**/*fixture.spec.ts'] }],

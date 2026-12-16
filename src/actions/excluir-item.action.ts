@@ -3,6 +3,8 @@ import { isItemQAAuto } from '../factories/item.factory';
 import {
   abrirEdicaoItem,
   aguardarCarregamentoItem,
+  avancarPaginaItem,
+  fecharAvisoItem,
   linhaItem,
   pesquisarItem,
   tituloConsultaItem,
@@ -31,7 +33,7 @@ export async function excluirItem(page: Page, descricao: string): Promise<ItemEx
   if (encontrados !== 1) {
     throw new Error(
       `Esperado 1 Item "${alvo}" na consulta, encontrado(s) ${encontrados}. `
-      + 'Execute criar_item_action antes ou ajuste a descrição em dados_exclusao_item.json.',
+      + 'Execute 2_criar_item_action antes ou ajuste a descrição em dados_exclusao_item.json.',
     );
   }
 
@@ -107,11 +109,14 @@ export async function excluirItensEmLote(
 
   while (true) {
     await pesquisarItem(page, 'QAAUTO');
-    const celulasDescricao = page.locator('#main #grid table tbody tr td:nth-child(3)');
-    const descricoes = (await celulasDescricao.allInnerTexts()).map((texto) => texto.trim());
-    const proxima = descricoes.find(
-      (descricao) => isItemQAAuto(descricao) && !tentadas.has(descricao),
-    );
+    let proxima: string | undefined;
+    do {
+      const celulasDescricao = page.locator('#main #grid table tbody tr td:nth-child(3)');
+      const descricoes = (await celulasDescricao.allInnerTexts()).map((texto) => texto.trim());
+      proxima = descricoes.find(
+        (descricao) => isItemQAAuto(descricao) && !tentadas.has(descricao),
+      );
+    } while (!proxima && await avancarPaginaItem(page));
     if (!proxima) break;
 
     tentadas.add(proxima);
@@ -123,6 +128,8 @@ export async function excluirItensEmLote(
         descricao: proxima,
         motivo: erro instanceof Error ? erro.message : String(erro),
       });
+      // O aviso de recusa fica aberto e bloquearia a navegação até o próximo Item.
+      await fecharAvisoItem(page);
     }
   }
 

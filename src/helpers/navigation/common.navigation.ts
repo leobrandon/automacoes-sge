@@ -89,7 +89,9 @@ export async function loginSge(page: Page, options: AuthOptions = {}): Promise<v
   page.on('requestfailed', aoFalhar);
   try {
     await btnEntrar.click();
-    await page.waitForURL((url) => !url.pathname.toLowerCase().includes('/acesso/entrar'), { timeout });
+    // 'domcontentloaded': a página inicial do SGE mantém recursos externos carregando e o
+    // evento 'load' pode passar de 20 s, mesmo com o login já concluído (302 -> "/").
+    await page.waitForURL((url) => !url.pathname.toLowerCase().includes('/acesso/entrar'), { timeout, waitUntil: 'domcontentloaded' });
   } catch (erro) {
     const dialog = page.getByRole('dialog').first();
     const feedback = await dialog.isVisible().catch(() => false)
