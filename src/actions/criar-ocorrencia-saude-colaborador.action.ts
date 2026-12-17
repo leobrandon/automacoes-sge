@@ -78,6 +78,10 @@ export async function criarOcorrenciaSaudeColaborador(
   });
   await expect(salvar).toBeVisible();
   await salvar.click();
+  // "Salvar" abre um menu. A ocorrência fica em rascunho: concluir geraria afastamento do colaborador.
+  const salvarRascunho = main.locator('.dropdown-menu a:visible').filter({ hasText: /^\s*Salvar Rascunho\s*$/ });
+  await expect(salvarRascunho).toBeVisible();
+  await salvarRascunho.click();
 
   await expect(sucesso.or(situacao).or(alerta).first(), 'Aguarde o retorno do cadastro da ocorrência.').toBeVisible();
   if (await alerta.isVisible()) {

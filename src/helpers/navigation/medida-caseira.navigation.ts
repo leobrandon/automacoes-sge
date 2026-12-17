@@ -104,12 +104,8 @@ export async function navegarParaAdicionarMedidaCaseira(page: Page): Promise<voi
   // 1. Navegar até a tela de consulta
   await navegarParaConsultaMedidaCaseira(page);
 
-  // 2. Localizar e acionar botão de inclusão (pode conter texto ou apenas o ícone '+')
-  const btnAdicionar = page
-    .locator(
-      'button:has-text("Adicionar"), a:has-text("Adicionar"), button:has-text("Novo"), button:has-text("Nova"), button:has(i.fa-plus), a:has(i.fa-plus), button[title*="Adicionar"], button[title*="Incluir"], button[title*="Nova Medida"]'
-    )
-    .first();
+  // 2. Acionar o botão "+". Pelo id: há outro "+" de outra tela antes dele no DOM.
+  const btnAdicionar = page.locator('#adicionarMedida');
 
   await btnAdicionar.waitFor({ state: 'visible', timeout: 15000 });
   await waitForSgeLoaders(page);
