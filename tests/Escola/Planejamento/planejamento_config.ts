@@ -65,3 +65,13 @@ export function lerConfiguracaoExclusaoPlanejamentoEscola(): ConfiguracaoExclusa
     },
   };
 }
+
+/** O planejamento é lançado pela unidade escolar; o usuário da Secretaria não tem esse perfil. */
+export function credenciaisUnidade(): { usuario: string; senha: string } {
+  const usuario = process.env.SGE_USUARIO_UNIDADE;
+  const senha = process.env.SGE_SENHA_UNIDADE;
+  if (!usuario || !senha) {
+    throw new Error('Defina SGE_USUARIO_UNIDADE e SGE_SENHA_UNIDADE no .env para o Planejamento.');
+  }
+  return { usuario, senha };
+}

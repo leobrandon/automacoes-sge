@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { select2 } from '../select2.helper';
+import { esperarOpcoesCarregadas } from '../turma-apoio.helper';
 import { waitForSgeLoaders } from './common.navigation';
 
 const ROTA_PESQUISA = '/planejamentoturma/partialplanejamentos';
@@ -62,6 +63,8 @@ export async function pesquisarPlanejamentos(page: Page, filtro: FiltroPlanejame
   await select2.select(page, '#s2id_AnoLetivoId', filtro.anoLetivo, { exactMatch: true });
   await select2.select(page, '#s2id_TipoDeTurma', filtro.tipoDeTurma, { exactMatch: true });
   await select2.select(page, '#s2id_TurmaId', filtro.turma, { exactMatch: true });
+  // O SGE só pede os tipos depois de um instante; a lista aberta antes disso fica vazia e não se atualiza.
+  await esperarOpcoesCarregadas(page, 'TipoDeRegistroPedagogicoId', 'Tipo do Planejamento');
   await select2.select(page, '#s2id_TipoDeRegistroPedagogicoId', filtro.tipoPlanejamento, { exactMatch: true });
 
   const [resposta] = await Promise.all([

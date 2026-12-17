@@ -2,7 +2,7 @@ import { test } from '@playwright/test';
 import { criarPlanejamentoEscola, excluirPlanejamentoEscola, filtroPlanejamentoEscola } from '../../../src/actions';
 import { loginSge } from '../../../src/helpers';
 import { entrarNaVisaoUnidadeEscolar } from '../../../src/helpers/navigation/planejamento-escola.navigation';
-import { lerConfiguracaoCriacaoPlanejamentoEscola } from './planejamento_config';
+import { credenciaisUnidade, lerConfiguracaoCriacaoPlanejamentoEscola } from './planejamento_config';
 
 // Modo: REGRESSÃO AUTOMATIZADA. A limpeza remove apenas os planejamentos criados nesta execução.
 const BASE_URL = process.env.BASE_URL || 'https://homologa-sge.pontoid.com.br';
@@ -11,7 +11,7 @@ test.describe('Ciclo completo de Planejamento', () => {
   test('cria, confere na grade e exclui somente os planejamentos criados nesta execução', async ({ page }) => {
     const configuracao = lerConfiguracaoCriacaoPlanejamentoEscola();
     test.setTimeout(Math.max(240000, configuracao.quantidade * 150000));
-    await loginSge(page, { baseUrl: BASE_URL });
+    await loginSge(page, { baseUrl: BASE_URL, ...credenciaisUnidade() });
     await entrarNaVisaoUnidadeEscolar(page, configuracao.escola);
 
     const criados: string[] = [];

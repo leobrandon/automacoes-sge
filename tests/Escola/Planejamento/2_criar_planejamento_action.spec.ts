@@ -2,7 +2,7 @@ import { test } from '@playwright/test';
 import { criarPlanejamentoEscola, excluirPlanejamentoEscola, filtroPlanejamentoEscola } from '../../../src/actions';
 import { loginSge } from '../../../src/helpers';
 import { entrarNaVisaoUnidadeEscolar } from '../../../src/helpers/navigation/planejamento-escola.navigation';
-import { lerConfiguracaoCriacaoPlanejamentoEscola } from './planejamento_config';
+import { credenciaisUnidade, lerConfiguracaoCriacaoPlanejamentoEscola } from './planejamento_config';
 
 // Modo: REGRESSÃO AUTOMATIZADA. Por padrão a execução exclui o que criou (não consome períodos da turma);
 // defina "manterParaConferencia": true no JSON para deixar a massa na base.
@@ -13,7 +13,7 @@ test.describe('Escola > Planejamento', () => {
   test('cria os planejamentos configurados pela Unidade Escolar', async ({ page }) => {
     const configuracao = lerConfiguracaoCriacaoPlanejamentoEscola();
     test.setTimeout(Math.max(240000, configuracao.quantidade * 150000));
-    await loginSge(page, { baseUrl: BASE_URL });
+    await loginSge(page, { baseUrl: BASE_URL, ...credenciaisUnidade() });
     await entrarNaVisaoUnidadeEscolar(page, configuracao.escola);
 
     const criados: string[] = [];
